@@ -1,20 +1,25 @@
 import 'package:dat_lich_cat_toc/app_controller.dart';
-import 'package:dat_lich_cat_toc/data/booking_repository.dart';
 import 'package:dat_lich_cat_toc/data/sample_data.dart';
 import 'package:dat_lich_cat_toc/main.dart';
 import 'package:dat_lich_cat_toc/utils/formatters.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-// Thứ hai 05/01/2026, 10:10.
-AppController makeController() => AppController(
-      repository: InMemoryBookingRepository(),
-      now: () => DateTime(2026, 1, 5, 10, 10),
-    );
+import 'helpers.dart';
+
+/// Đã đăng nhập, đồng hồ đứng ở thứ hai 05/01/2026, 10:10.
+Future<AppController> makeController() async {
+  final app = await openApp();
+  await signUp(app, adminPhone);
+  return app;
+}
 
 void main() {
-  testWidgets('Chuyển được giữa 3 tab', (tester) async {
-    await tester.pumpWidget(BarberApp(controller: makeController()));
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  testWidgets('Chuyển được giữa các tab', (tester) async {
+    await tester.pumpWidget(BarberApp(controller: await makeController()));
     expect(find.text('Đặt lịch ngay'), findsOneWidget);
 
     await tester.tap(find.text('Lịch hẹn'));
@@ -23,16 +28,14 @@ void main() {
 
     await tester.tap(find.text('Tài khoản'));
     await tester.pumpAndSettle();
-    expect(find.text('Chưa đăng nhập'), findsOneWidget);
+    expect(find.text('Đăng xuất'), findsOneWidget);
   });
 
   testWidgets('Đặt lịch rồi huỷ', (tester) async {
     // Cỡ màn hình điện thoại để bắt lỗi tràn giao diện.
-    tester.view.physicalSize = const Size(411, 914);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+    usePhoneScreen(tester);
 
-    final app = makeController();
+    final app = await makeController();
     await tester.pumpWidget(BarberApp(controller: app));
     await tester.tap(find.text('Đặt lịch ngay'));
     await tester.pumpAndSettle();
@@ -47,7 +50,7 @@ void main() {
     await tester.tap(find.text('Xác nhận'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Đặt lịch thành công'), findsOneWidget);
+    expect(find.text('Đã đặt lịch, chờ thợ xác nhận'), findsOneWidget);
     expect(app.bookings.single.start, DateTime(2026, 1, 6, 9, 30));
 
     await tester.tap(find.text('Lịch hẹn'));
@@ -60,7 +63,7 @@ void main() {
   });
 
   test('Quy tắc khung giờ', () async {
-    final app = makeController();
+    final app = await makeController();
     final cut = sampleServices[0]; // 30 phút
     final perm = sampleServices[2]; // 90 phút
     final a = sampleBarbers[0];

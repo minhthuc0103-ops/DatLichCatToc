@@ -8,9 +8,10 @@ import '../widgets/section_title.dart';
 
 /// Đặt lịch: chọn dịch vụ, thợ, ngày, giờ rồi xác nhận.
 class BookingScreen extends StatefulWidget {
-  const BookingScreen({super.key, this.initialService});
+  const BookingScreen({super.key, this.initialService, this.initialBarber});
 
   final Service? initialService;
+  final Barber? initialBarber;
 
   @override
   State<BookingScreen> createState() => _BookingScreenState();
@@ -21,7 +22,7 @@ class _BookingScreenState extends State<BookingScreen> {
   static const _daysAhead = 7;
 
   late Service? _service = widget.initialService;
-  Barber? _barber;
+  late Barber? _barber = widget.initialBarber;
   DateTime? _day;
   DateTime? _start;
   bool _saving = false;
@@ -41,7 +42,7 @@ class _BookingScreenState extends State<BookingScreen> {
     var ok = false;
     try {
       ok = await AppScope.of(context).book(_service!, _barber!, _start!);
-      message = ok ? 'Đặt lịch thành công' : 'Giờ này vừa kín, chọn giờ khác nhé';
+      message = ok ? 'Đã đặt lịch, chờ thợ xác nhận' : 'Giờ này vừa kín, chọn giờ khác nhé';
     } catch (_) {
       message = 'Không lưu được lịch hẹn, thử lại nhé';
     }

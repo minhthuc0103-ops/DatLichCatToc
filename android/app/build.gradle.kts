@@ -47,3 +47,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // MainActivity phải dùng Theme.AppCompat (yêu cầu của biometric_storage)
+    implementation("androidx.appcompat:appcompat:1.7.0")
+}
