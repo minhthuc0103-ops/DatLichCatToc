@@ -13,6 +13,9 @@ String formatPrice(int price) {
 /// "09:30"
 String formatTime(DateTime t) => '${_two(t.hour)}:${_two(t.minute)}';
 
+/// "05/01/2026"
+String formatDate(DateTime d) => '${_two(d.day)}/${_two(d.month)}/${d.year}';
+
 /// "T2 05/01", chủ nhật là "CN"
 String formatDay(DateTime d) {
   final weekday = d.weekday == DateTime.sunday ? 'CN' : 'T${d.weekday + 1}';
