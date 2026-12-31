@@ -2,13 +2,18 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_controller.dart';
 import '../models/barber.dart';
+import '../models/booking.dart';
 import '../models/service.dart';
 import '../utils/formatters.dart';
 import '../widgets/section_title.dart';
 
 /// Đặt lịch: chọn dịch vụ, thợ, ngày, giờ rồi xác nhận.
+/// Có [editing] thì là đổi lịch đó.
 class BookingScreen extends StatefulWidget {
-  const BookingScreen({super.key, this.initialService, this.initialBarber});
+  const BookingScreen(
+      {super.key, this.initialService, this.initialBarber, this.editing});
+
+  final Booking? editing;
 
   final Service? initialService;
   final Barber? initialBarber;
@@ -21,9 +26,11 @@ class _BookingScreenState extends State<BookingScreen> {
   /// Số ngày cho đặt trước, tính cả hôm nay.
   static const _daysAhead = 7;
 
-  late Service? _service = widget.initialService;
-  late Barber? _barber = widget.initialBarber;
-  DateTime? _day;
+  late Service? _service = widget.editing?.service ?? widget.initialService;
+  late Barber? _barber = widget.editing?.barber ?? widget.initialBarber;
+  late DateTime? _day = widget.editing == null
+      ? null
+      : DateUtils.dateOnly(widget.editing!.start);
   DateTime? _start;
   bool _saving = false;
 
@@ -38,11 +45,18 @@ class _BookingScreenState extends State<BookingScreen> {
     final navigator = Navigator.of(context);
     setState(() => _saving = true);
 
+    final app = AppScope.of(context);
+    final editing = widget.editing;
+
     String message;
     var ok = false;
     try {
-      ok = await AppScope.of(context).book(_service!, _barber!, _start!);
-      message = ok ? 'Đã đặt lịch, chờ thợ xác nhận' : 'Giờ này vừa kín, chọn giờ khác nhé';
+      ok = editing == null
+          ? await app.book(_service!, _barber!, _start!)
+          : await app.reschedule(editing, _service!, _barber!, _start!);
+      message = ok
+          ? '${editing == null ? 'Đã đặt' : 'Đã đổi'} lịch, chờ thợ xác nhận'
+          : 'Giờ này vừa kín, chọn giờ khác nhé';
     } catch (_) {
       message = 'Không lưu được lịch hẹn, thử lại nhé';
     }
@@ -62,12 +76,14 @@ class _BookingScreenState extends State<BookingScreen> {
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
     final today = app.now();
-    final service = _service;
-    final barber = _barber;
+    // Dịch vụ hoặc thợ của lịch cũ có thể đã bị chủ tiệm xoá, khi đó chọn lại.
+    final service = app.services.where((s) => s.id == _service?.id).firstOrNull;
+    final barber = app.barbers.where((b) => b.id == _barber?.id).firstOrNull;
     final day = _day;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Đặt lịch')),
+      appBar: AppBar(
+          title: Text(widget.editing == null ? 'Đặt lịch' : 'Đổi lịch')),
       body: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         children: [
@@ -100,7 +116,8 @@ class _BookingScreenState extends State<BookingScreen> {
             const Text('Chọn dịch vụ, thợ và ngày để xem giờ trống.')
           else
             _chips([
-              for (final slot in app.slotsFor(service, barber, day))
+              for (final slot in app.slotsFor(service, barber, day,
+                  ignoreId: widget.editing?.id))
                 ChoiceChip(
                   label: Text(formatTime(slot.start)),
                   selected: slot.start == _start,
@@ -115,7 +132,12 @@ class _BookingScreenState extends State<BookingScreen> {
       bottomNavigationBar: SafeArea(
         minimum: const EdgeInsets.all(16),
         child: FilledButton(
-          onPressed: _start == null || _saving ? null : _confirm,
+          onPressed: _start == null ||
+                  service == null ||
+                  barber == null ||
+                  _saving
+              ? null
+              : _confirm,
           child: const Text('Xác nhận'),
         ),
       ),

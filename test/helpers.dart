@@ -6,6 +6,7 @@ import 'package:dat_lich_cat_toc/data/catalog_repository.dart';
 import 'package:dat_lich_cat_toc/data/review_repository.dart';
 import 'package:dat_lich_cat_toc/services/biometric_service.dart';
 import 'package:dat_lich_cat_toc/services/password_hasher.dart';
+import 'package:dat_lich_cat_toc/services/reminder_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -42,6 +43,7 @@ class FakeClock {
 Future<AppController> openApp({
   FakeBiometrics? biometrics,
   FakeClock? clock,
+  ReminderService? reminders,
 }) async {
   final prefs = await SharedPreferences.getInstance();
   final now = clock ?? FakeClock();
@@ -56,6 +58,7 @@ Future<AppController> openApp({
     catalog: LocalCatalogRepository(prefs),
     reviewRepository: LocalReviewRepository(prefs),
     auth: auth,
+    reminders: reminders,
     now: now.call,
   );
   await auth.load();

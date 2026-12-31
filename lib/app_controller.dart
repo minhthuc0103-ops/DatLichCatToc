@@ -9,6 +9,7 @@ import 'models/barber.dart';
 import 'models/booking.dart';
 import 'models/review.dart';
 import 'models/service.dart';
+import 'services/reminder_service.dart';
 import 'utils/new_id.dart';
 
 /// Một khung giờ trên màn đặt lịch.
@@ -22,6 +23,7 @@ class AppController extends ChangeNotifier {
     required this.catalog,
     required this.reviewRepository,
     required this.auth,
+    this.reminders,
     DateTime Function()? now,
   }) : now = now ?? DateTime.now {
     // Đổi người đăng nhập thì danh sách lịch hẹn cũng đổi theo.
@@ -34,6 +36,9 @@ class AppController extends ChangeNotifier {
   final AuthController auth;
   final DateTime Function() now;
 
+  /// Null khi không cần nhắc lịch (ví dụ trong test).
+  final ReminderService? reminders;
+
   static const openHour = 9;
   static const closeHour = 20;
   static const slotMinutes = 30;
@@ -42,6 +47,17 @@ class AppController extends ChangeNotifier {
   List<Barber> _barbers = [];
   List<Booking> _bookings = [];
   List<Review> _reviews = [];
+
+  /// Mọi thay đổi (đặt, đổi, huỷ, thợ từ chối, đăng xuất) đều đi qua đây nên
+  /// lịch nhắc trên máy luôn khớp với lịch của người đang đăng nhập.
+  @override
+  void notifyListeners() {
+    super.notifyListeners();
+    reminders?.sync([
+      for (final b in bookings)
+        if (b.isActive && b.start.isAfter(now())) b,
+    ]);
+  }
 
   List<Service> get services => List.unmodifiable(_services);
   List<Barber> get barbers => List.unmodifiable(_barbers);
@@ -76,23 +92,35 @@ class AppController extends ChangeNotifier {
   }
 
   /// Các khung giờ trong [day], kèm việc còn đặt được hay không.
-  List<TimeSlot> slotsFor(Service service, Barber barber, DateTime day) => [
+  /// [ignoreId]: lịch đang được đổi, không tính là chiếm chỗ.
+  List<TimeSlot> slotsFor(Service service, Barber barber, DateTime day,
+          {String? ignoreId}) =>
+      [
         for (var m = openHour * 60; m < closeHour * 60; m += slotMinutes)
-          _slot(service, barber, DateTime(day.year, day.month, day.day, 0, m)),
+          _slot(service, barber, DateTime(day.year, day.month, day.day, 0, m),
+              ignoreId),
       ];
 
-  TimeSlot _slot(Service service, Barber barber, DateTime start) =>
-      (start: start, available: isAvailable(service, barber, start));
+  TimeSlot _slot(
+          Service service, Barber barber, DateTime start, String? ignoreId) =>
+      (
+        start: start,
+        available: isAvailable(service, barber, start, ignoreId: ignoreId),
+      );
 
   /// Đặt được khi: chưa qua giờ, nằm trong giờ mở cửa, thợ không bận.
-  bool isAvailable(Service service, Barber barber, DateTime start) {
+  bool isAvailable(Service service, Barber barber, DateTime start,
+      {String? ignoreId}) {
     final end = start.add(Duration(minutes: service.minutes));
     final open = DateTime(start.year, start.month, start.day, openHour);
     final close = DateTime(start.year, start.month, start.day, closeHour);
     return start.isAfter(now()) &&
         !start.isBefore(open) &&
         !end.isAfter(close) &&
-        !_bookings.any((b) => b.barber.id == barber.id && b.overlaps(start, end));
+        !_bookings.any((b) =>
+            b.id != ignoreId &&
+            b.barber.id == barber.id &&
+            b.overlaps(start, end));
   }
 
   /// Trả về false nếu khung giờ không còn đặt được.
@@ -109,6 +137,32 @@ class AppController extends ChangeNotifier {
       service: s,
       barber: b,
       start: start,
+    ));
+    await _loadBookings();
+    return true;
+  }
+
+  bool canReschedule(Booking b) => canCancel(b);
+
+  /// Đổi dịch vụ, thợ hoặc giờ; lịch quay về chờ xác nhận.
+  /// Trả về false nếu không đổi được nữa hoặc giờ mới đã kín.
+  Future<bool> reschedule(
+      Booking booking, Service service, Barber barber, DateTime start) async {
+    if (booking.customerId != auth.currentUser?.id) {
+      throw StateError('Chỉ đổi được lịch của mình');
+    }
+    // Đọc lại từ nơi lưu: thợ có thể vừa đổi trạng thái.
+    await _loadBookings();
+    final latest = _latest(booking);
+    final s = _services.where((x) => x.id == service.id).firstOrNull;
+    final b = _barbers.where((x) => x.id == barber.id).firstOrNull;
+    if (s == null || b == null || !canReschedule(latest)) return false;
+    if (!isAvailable(s, b, start, ignoreId: latest.id)) return false;
+    await repository.update(latest.copyWith(
+      service: s,
+      barber: b,
+      start: start,
+      status: BookingStatus.pending,
     ));
     await _loadBookings();
     return true;

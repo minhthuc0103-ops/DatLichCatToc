@@ -53,12 +53,18 @@ class Booking {
   String statusLabel(DateTime now) =>
       isExpired(now) ? 'Quá hạn' : status.label;
 
-  Booking copyWith({BookingStatus? status}) => Booking(
+  Booking copyWith({
+    Service? service,
+    Barber? barber,
+    DateTime? start,
+    BookingStatus? status,
+  }) =>
+      Booking(
         id: id,
         customerId: customerId,
-        service: service,
-        barber: barber,
-        start: start,
+        service: service ?? this.service,
+        barber: barber ?? this.barber,
+        start: start ?? this.start,
         status: status ?? this.status,
       );
 

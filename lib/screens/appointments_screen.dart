@@ -1,43 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_controller.dart';
-import '../models/booking.dart';
 import '../utils/formatters.dart';
+import '../widgets/cancel_booking.dart';
+import 'appointment_detail_screen.dart';
 import 'review_screen.dart';
 
 class AppointmentsScreen extends StatelessWidget {
   const AppointmentsScreen({super.key});
-
-  Future<void> _cancel(BuildContext context, Booking booking) async {
-    final app = AppScope.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Huỷ lịch hẹn?'),
-        content: Text('${booking.service.name}, '
-            '${formatTime(booking.start)} ${formatDay(booking.start)}'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Giữ lại'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Huỷ lịch'),
-          ),
-        ],
-      ),
-    );
-    if (yes != true) return;
-    try {
-      await app.cancel(booking);
-    } catch (_) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Không huỷ được lịch, thử lại nhé')),
-      );
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -57,11 +27,15 @@ class AppointmentsScreen extends StatelessWidget {
                 final canCancel = app.canCancel(b);
                 final canReview = app.canReview(b);
                 return ListTile(
+                  onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                          builder: (_) =>
+                              AppointmentDetailScreen(bookingId: b.id))),
                   title: Text('${b.service.name}, ${b.barber.name}'),
                   subtitle: Text(canCancel || canReview ? '$time\n$status' : time),
                   trailing: canCancel
                       ? TextButton(
-                          onPressed: () => _cancel(context, b),
+                          onPressed: () => cancelBooking(context, b),
                           child: const Text('Huỷ'),
                         )
                       : canReview

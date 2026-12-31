@@ -11,6 +11,7 @@ import 'screens/auth/login_screen.dart';
 import 'screens/auth/register_screen.dart';
 import 'screens/main_shell.dart';
 import 'services/biometric_service.dart';
+import 'services/reminder_service.dart';
 import 'theme/app_theme.dart';
 
 Future<void> main() async {
@@ -27,6 +28,7 @@ Future<void> main() async {
     catalog: LocalCatalogRepository(prefs),
     reviewRepository: LocalReviewRepository(prefs),
     auth: auth,
+    reminders: const ReminderService(),
   );
   await auth.load();
   await app.load();
